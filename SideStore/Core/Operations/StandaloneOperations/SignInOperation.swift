@@ -144,31 +144,55 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
     
     private func signIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
         self.appleIDEmailAddress = appleID
-        
-        let anisetteData = try await self.getAnisetteData()
         let handler = self.signInHandler
-        
         let xcodeVersion = await AnisetteConfigManager.shared.resolvedXcodeVersion()
 
-        let (account, session) = try await AuthManager.shared.signIn(
-            appleID: appleID,
-            password: password,
-            anisetteData: anisetteData,
-            xcodeVersion: xcodeVersion,
-            accountRepairHandler: { url, message in
-                await handler.accountRepair(url: url, message: message)
-            },
-            verificationHandler: { request in
-                try await handler.verificationCode(for: request)
+        // Since 2026-12-20 Apple refuses most newly provisioned anisette
+        // identities at GrandSlam init with -29004 ("possible environment
+        // mismatch"), before the password is checked. A refused identity
+        // stays refused, so discard it, provision a fresh one and retry
+        // (SideInstaller's approach: up to 20 identities per sign-in).
+        // Only -29004 retries; every other error throws immediately.
+        let maxIdentityAttempts = 20
+        var attempt = 0
+        while true {
+            attempt += 1
+            let anisetteData = try await self.getAnisetteData()
+            do {
+                let (account, session) = try await AuthManager.shared.signIn(
+                    appleID: appleID,
+                    password: password,
+                    anisetteData: anisetteData,
+                    xcodeVersion: xcodeVersion,
+                    accountRepairHandler: { url, message in
+                        await handler.accountRepair(url: url, message: message)
+                    },
+                    verificationHandler: { request in
+                        try await handler.verificationCode(for: request)
+                    }
+                )
+
+                AuthManager.shared.adsid = session.dsid
+                AuthManager.shared.xcodeToken = session.authToken
+                AuthManager.shared.currentAppleID = appleID
+                AuthManager.shared.password = password
+
+                if attempt > 1 {
+                    debugLog("[SignInOperation] Sign-in succeeded on anisette identity attempt \(attempt)/\(maxIdentityAttempts).")
+                }
+                return (account, session)
+            } catch let error as ServerError {
+                guard case .underlyingError(let code, _) = error, code == -29004,
+                      attempt < maxIdentityAttempts, !self.isCancelled else {
+                    throw error
+                }
+                debugLog("[SignInOperation] Anisette identity refused (-29004), attempt \(attempt)/\(maxIdentityAttempts). Discarding identity and provisioning a fresh one...")
+                // Same as Reset adi.pb: drop the provisioned identity so the
+                // next fetch provisions a new one. Identifier is kept.
+                AnisetteConfigManager.shared.anisetteAdiBlob = nil
+                AnisetteDataManager.shared.clearCache()
             }
-        )
-        
-        AuthManager.shared.adsid = session.dsid
-        AuthManager.shared.xcodeToken = session.authToken
-        AuthManager.shared.currentAppleID = appleID
-        AuthManager.shared.password = password
-        
-        return (account, session)
+        }
     }
 
 
