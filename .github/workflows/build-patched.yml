@@ -28,7 +28,17 @@ jobs:
         with:
           xcode-version: ${{ inputs.runner == 'xcode-27' && '27.2' || 'latest' }}
 
-      - run: brew install ldid xcbeautify
+      - name: Install ldid and xcbeautify shim
+        run: |
+          mkdir -p "$HOME/ci-bin"
+          ARCH=$(uname -m)
+          if [ "$ARCH" = "arm64" ]; then LDID=ldid_macosx_arm64; else LDID=ldid_macosx_x86_64; fi
+          curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$LDID" -o "$HOME/ci-bin/ldid"
+          chmod +x "$HOME/ci-bin/ldid"
+          printf '#!/bin/sh\ncat\n' > "$HOME/ci-bin/xcbeautify"
+          chmod +x "$HOME/ci-bin/xcbeautify"
+          echo "$HOME/ci-bin" >> $GITHUB_PATH
+          "$HOME/ci-bin/ldid" 2>&1 | head -2 || true
 
       - name: Setup Env
         run: |
