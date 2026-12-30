@@ -85,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="patched-$(date -u +%Y%m%d)"; N=2; while gh release view "$TAG" >/dev/null 2>&1; do TAG="patched-$(date -u +%Y%m%d)-$N"; N=$((N+1)); done
-          NOTES="SideStore $MARKETING_VERSION with GrandSlam -20970 + provisioning 503 login fixes (client app headers on init/complete; Mac OS X client info + current akd UA, via budongshi-bds/SideSign). Unsigned IPA: sign and install with SideInstaller 2.7.1+ or a desktop tool."
+          NOTES="SideStore $MARKETING_VERSION with login fixes (-20970 client app headers, provisioning 503 client info/UA, -29004 serial-number anisette identity + retry) and Simplified Chinese localization. Unsigned IPA: sign and install with SideInstaller 2.7.3+ or a desktop tool."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" SideStore.ipa --clobber
           else
