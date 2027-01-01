@@ -140,7 +140,7 @@ public actor AnisetteConfigManager {
         // Default to a serial number like SideInstaller 2.7.3: Apple rejects most
         // new anisette identities made without one (-29004). Existing adi.pb in
         // keychain is untouched; this only fills the client config default.
-        let resolvedSerialNumber = (udSerialNumber?.isEmpty == false ? udSerialNumber : fileConfig?.customSerialNumber) ?? "C02000000000"
+        let resolvedSerialNumber = (udSerialNumber?.isEmpty == false ? udSerialNumber : fileConfig?.customSerialNumber) ?? "C02000010000"
         let resolvedRoutingInfo  = (udRoutingInfo?.isEmpty == false ? udRoutingInfo : fileConfig?.customRoutingInfo)
 
         return AnisetteConfig(
@@ -263,7 +263,7 @@ public actor AnisetteConfigManager {
         let config = AnisetteConfig(
             clientInfo: AppConstants.Anisette.defaultClientInfo,
             userAgent: AppConstants.Anisette.defaultUserAgent,
-            customSerialNumber: "C02000000000"
+            customSerialNumber: "C02000010000"
         )
         return config
     }
